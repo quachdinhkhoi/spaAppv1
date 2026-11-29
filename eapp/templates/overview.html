@@ -1,0 +1,23 @@
+{% extends 'layout/base.html' %}
+
+{% block title %} Tổng quan {% endblock %}
+
+{% block content %}
+<h1 class="mb-6">Tổng quan</h1>
+<div class="row g-3 ">
+    <div class="col md-4">
+        <div class="stat-card stat-green rounded-3" style="background-color: #e6f1ec">
+            <p class="text-secondary md-5">Tổng số lịch hẹn hôm nay</p>
+            <h2 class="text-success fw-bold md">22</h2>
+        </div>
+    </div>
+
+    <div class="col md-4">
+        <div class="stat-card stat-blue">
+            <p class="text-secondary mb-2">Tổng số khách hàng</p>
+            <h2 class="text-primary fw-bold">20</h2>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
