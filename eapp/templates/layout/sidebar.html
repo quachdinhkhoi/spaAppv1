@@ -1,75 +1,110 @@
+<aside class="d-flex flex-column sidebar-spa border-end p-3 flex-shrink-0 no-print">
+    <ul class="nav nav-pills flex-column gap-1">
+        {% if current_user.is_authenticated and current_user.vaiTro != VaiTro.KHACH_HANG %}
+            <li class="nav-item">
+                <a href="/overview" class="nav-link {{ 'active' if request.path == '/overview' else '' }}">
+                    <i class="bi bi-grid me-2"></i>Tổng quan
+                </a>
+            </li>
 
-<aside class="d-flex flex-column bg-light border-end p-3 flex-shrink-0"
-       style="width: 230px;">
+            {% if current_user.vaiTro in [VaiTro.LE_TAN, VaiTro.QUAN_LY, VaiTro.QUAN_TRI_VIEN] %}
+            <li class="nav-item">
+                <a href="/lich-hen" class="nav-link {{ 'active' if request.path.startswith('/lich-hen') else '' }}">
+                    <i class="bi bi-calendar3 me-2"></i>Lịch hẹn
+                </a>
+            </li>
+            {% endif %}
 
-    <a href="/" class="text-decoration-none text-dark mb-4">
-        <strong>SPA MANAGEMENT</strong>
-    </a>
+            {% if current_user.vaiTro in [VaiTro.KY_THUAT_VIEN, VaiTro.QUAN_LY] %}
+            <li class="nav-item">
+                <a href="/phan-cong" class="nav-link {{ 'active' if request.path.startswith('/phan-cong') else '' }}">
+                    <i class="bi bi-clipboard2-check me-2"></i>Lịch phân công
+                </a>
+            </li>
+            {% endif %}
 
-    <ul class="nav nav-pills flex-column gap-2">
+            {% if current_user.vaiTro in [VaiTro.LE_TAN, VaiTro.THU_NGAN, VaiTro.QUAN_LY, VaiTro.QUAN_TRI_VIEN] %}
+            <li class="nav-item">
+                <a href="/khach-hang" class="nav-link {{ 'active' if request.path.startswith('/khach-hang') else '' }}">
+                    <i class="bi bi-people me-2"></i>Khách hàng
+                </a>
+            </li>
+            {% endif %}
 
-        <li class="nav-item">
-            <a href="/overview" class="nav-link text-dark">
-                <i class="bi bi-grid me-2"></i>
-                Tổng quan
-            </a>
-        </li>
+            <li class="nav-item">
+                <a href="/dich-vu" class="nav-link {{ 'active' if request.path.startswith('/dich-vu') else '' }}">
+                    <i class="bi bi-stars me-2"></i>Dịch vụ
+                </a>
+            </li>
 
-        <li class="nav-item">
-            <a href="#" class="nav-link text-dark">
-                <i class="bi bi-calendar3 me-2"></i>
-                Lịch hẹn
-            </a>
-        </li>
+            {% if current_user.vaiTro in [VaiTro.LE_TAN, VaiTro.QUAN_LY, VaiTro.QUAN_TRI_VIEN] %}
+            <li class="nav-item">
+                <a href="/nhan-vien" class="nav-link {{ 'active' if request.path.startswith('/nhan-vien') else '' }}">
+                    <i class="bi bi-person-badge me-2"></i>Nhân viên
+                </a>
+            </li>
+            {% endif %}
 
-        <li class="nav-item">
-            <a href="#" class="nav-link text-dark">
-                <i class="bi bi-people me-2"></i>
-                Khách hàng
-            </a>
-        </li>
+            {% if current_user.vaiTro in [VaiTro.THU_NGAN, VaiTro.QUAN_LY, VaiTro.QUAN_TRI_VIEN] %}
+            <li class="nav-item">
+                <a href="/hoa-don" class="nav-link {{ 'active' if request.path.startswith('/hoa-don') else '' }}">
+                    <i class="bi bi-receipt me-2"></i>Hóa đơn
+                </a>
+            </li>
+            {% endif %}
 
-        <li class="nav-item">
-            <a href="#" class="nav-link text-dark">
-                <i class="bi bi-stars me-2"></i>
-                Dịch vụ
-            </a>
-        </li>
+            {% if current_user.vaiTro in [VaiTro.QUAN_TRI_VIEN, VaiTro.QUAN_LY] %}
+            <li class="nav-item">
+                <a href="/bao-cao" class="nav-link {{ 'active' if request.path.startswith('/bao-cao') else '' }}">
+                    <i class="bi bi-bar-chart me-2"></i>Báo cáo
+                </a>
+            </li>
+            {% endif %}
 
-        <li class="nav-item">
-            <a href="#" class="nav-link text-dark">
-                <i class="bi bi-person-badge me-2"></i>
-                Nhân viên
-            </a>
-        </li>
-
-        <li class="nav-item">
-            <a href="#" class="nav-link text-dark">
-                <i class="bi bi-receipt me-2"></i>
-                Hóa đơn
-            </a>
-        </li>
-
-        <li class="nav-item">
-            <a href="#" class="nav-link text-dark">
-                <i class="bi bi-bar-chart me-2"></i>
-                Báo cáo
-            </a>
-        </li>
-
-        <li class="nav-item">
-            <a href="#" class="nav-link text-dark">
-                <i class="bi bi-gear me-2"></i>
-                Cài đặt
-            </a>
-        </li>
-
+            {% if current_user.vaiTro in [VaiTro.QUAN_LY, VaiTro.QUAN_TRI_VIEN] %}
+            <li class="nav-item">
+                <a href="/quy-dinh" class="nav-link {{ 'active' if request.path.startswith('/quy-dinh') else '' }}">
+                    <i class="bi bi-gear me-2"></i>Cài đặt quy định
+                </a>
+            </li>
+            {% endif %}
+        {% else %}
+            <li class="nav-item">
+                <a href="/" class="nav-link {{ 'active' if request.path == '/' else '' }}">
+                    <i class="bi bi-house me-2"></i>Trang chủ
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="/dich-vu" class="nav-link {{ 'active' if request.path.startswith('/dich-vu') else '' }}">
+                    <i class="bi bi-stars me-2"></i>Bảng giá dịch vụ
+                </a>
+            </li>
+            {% if current_user.is_authenticated %}
+                <li class="nav-item">
+                    <a href="/dat-lich-online" class="nav-link {{ 'active' if request.path.startswith('/dat-lich-online') else '' }}">
+                        <i class="bi bi-calendar-plus me-2"></i>Đặt lịch online
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/lich-hen-cua-toi" class="nav-link {{ 'active' if request.path.startswith('/lich-hen-cua-toi') else '' }}">
+                        <i class="bi bi-calendar-check me-2"></i>Lịch hẹn của tôi
+                    </a>
+                </li>
+            {% endif %}
+        {% endif %}
     </ul>
 
-
-    <div class="mt-auto border-top pt-2">
-        <i class="bi bi-person-circle me-2"></i>
-        Quách Khôi
+    <div class="mt-auto border-top pt-3 small">
+        {% if current_user.is_authenticated %}
+            <div class="d-flex align-items-center gap-2">
+                <span class="avatar-circle">{{ current_user.initials }}</span>
+                <div>
+                    <div class="fw-semibold">{{ current_user.tenND }}</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">{{ current_user.vaiTro.label }}</div>
+                </div>
+            </div>
+        {% else %}
+            <div class="text-muted">Chưa đăng nhập</div>
+        {% endif %}
     </div>
-
 </aside>

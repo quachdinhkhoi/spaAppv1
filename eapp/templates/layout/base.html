@@ -19,6 +19,27 @@
         {% include 'layout/sidebar.html' %}
     {% endblock %}
 
+    <section class="flex-grow-1 p-4" style="min-width: 0;">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show no-print" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% if err_msg %}
+            <div class="alert alert-danger alert-dismissible fade show no-print" role="alert">
+                <i class="bi bi-exclamation-circle me-1"></i> {{ err_msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </section>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"></script>

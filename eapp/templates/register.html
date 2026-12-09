@@ -1,0 +1,48 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Đăng ký tài khoản - SPA Management{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-2">
+    <div class="col-md-6">
+        <div class="card card-spa p-4 shadow-sm">
+            <h3 class="fw-bold text-center text-spa mb-1">Đăng ký tài khoản khách hàng</h3>
+            <p class="text-muted text-center small mb-4">Tạo tài khoản để đặt lịch trực tuyến và theo dõi lịch hẹn</p>
+
+            <form method="post" action="/register">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Họ và tên</label>
+                        <input type="text" class="form-control" name="tenND" required placeholder="Nguyễn Văn A">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Số điện thoại</label>
+                        <input type="text" class="form-control" name="sdt" required placeholder="0901234567">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Email</label>
+                        <input type="email" class="form-control" name="email" required placeholder="email@example.com">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Tên đăng nhập</label>
+                        <input type="text" class="form-control" name="tenDangNhap" required placeholder="Tên đăng nhập">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Mật khẩu</label>
+                        <input type="password" class="form-control" name="matKhau" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Xác nhận mật khẩu</label>
+                        <input type="password" class="form-control" name="confirm" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-spa w-100 mt-4 py-2 fw-semibold">Đăng ký</button>
+            </form>
+
+            <div class="text-center mt-3 small">
+                Đã có tài khoản? <a href="/login" class="text-spa fw-semibold text-decoration-none">Đăng nhập ngay</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

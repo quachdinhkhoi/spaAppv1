@@ -1,0 +1,55 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Lịch hẹn của tôi{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">Lịch hẹn của tôi</h3>
+        <p class="text-muted small mb-0">Theo dõi trạng thái xác nhận và lịch sử sử dụng dịch vụ tại Spa.</p>
+    </div>
+    <a href="/dat-lich-online" class="btn btn-spa"><i class="bi bi-plus-lg me-1"></i>Đặt lịch mới</a>
+</div>
+
+<div class="card card-spa p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã lịch hẹn</th>
+                    <th>Dịch vụ</th>
+                    <th>Kỹ thuật viên</th>
+                    <th>Thời gian</th>
+                    <th>Ghi chú</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lh in lich_hens %}
+                {% set ct = lh.chiTietLH[0] if lh.chiTietLH else None %}
+                <tr>
+                    <td class="fw-semibold">{{ lh.ma_hien_thi }}</td>
+                    <td>{{ ct.dichVu.tenDV if ct else '-' }}</td>
+                    <td>{{ ct.kyThuatVien.tenND if (ct and ct.kyThuatVien) else 'Chờ phân công' }}</td>
+                    <td>{{ lh.ngayDat.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td class="small text-muted">{{ lh.ghiChu or '-' }}</td>
+                    <td><span class="badge {{ lh.trangThai.badge_class }}">{{ lh.trangThai.label }}</span></td>
+                    <td>
+                        {% if lh.trangThai in [TrangThaiLichHen.CHO_XAC_NHAN, TrangThaiLichHen.DA_XAC_NHAN] %}
+                        <form method="post" action="/lich-hen/{{ lh.maLH }}/huy" onsubmit="return confirm('Bạn chắc chắn muốn hủy lịch hẹn này?')">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Hủy lịch</button>
+                        </form>
+                        {% else %}
+                            <span class="text-muted small">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">Bạn chưa có lịch hẹn nào.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
