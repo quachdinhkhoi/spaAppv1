@@ -1,0 +1,118 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Quản lý lịch hẹn{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="fw-bold mb-1">Quản lý lịch hẹn</h3>
+        <p class="text-muted small mb-0">
+            Hôm nay có <strong>{{ stats.lich_hen_hom_nay }}</strong> lịch hẹn &bull;
+            <strong>{{ stats.cho_xac_nhan }}</strong> lịch đang chờ xác nhận
+        </p>
+    </div>
+    {% if current_user.vaiTro in [VaiTro.LE_TAN, VaiTro.QUAN_LY] %}
+    <a href="/lich-hen/them" class="btn btn-spa px-3">
+        <i class="bi bi-plus-lg me-1"></i>Thêm lịch hẹn
+    </a>
+    {% endif %}
+</div>
+
+<div class="card card-spa p-3 mb-3">
+    <form method="get" action="/lich-hen" class="row g-2 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label small text-muted mb-1">Trạng thái</label>
+            <select class="form-select form-select-sm" name="trang_thai" onchange="this.form.submit()">
+                <option value="">Tất cả</option>
+                {% for tt in TrangThaiLichHen %}
+                <option value="{{ tt.value }}" {% if filter_tt== tt.value %}selected{% endif %}>
+                    {{ tt.label }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label for="filter_ktv" class="form-label small text-muted mb-1">Nhân viên</label>
+            <select id="filter_ktv" class="form-select form-select-sm" name="ma_ktv" onchange="this.form.submit()">
+                <option value="">Tất cả nhân viên</option>
+                {% for k in ktvs %}
+                <option value="{{ k.maKTV }}" {% if filter_ktv and filter_ktv|int== k.maKTV %}selected{% endif %}>
+                    {{ k.tenND }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small text-muted mb-1">Ngày hẹn</label>
+            <input type="date" class="form-control form-control-sm" name="ngay" value="{{ filter_ngay }}"
+                   onchange="this.form.submit()">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small text-muted mb-1">Tìm kiếm</label>
+            <div class="input-group input-group-sm">
+                <input type="text" class="form-control" name="kw" value="{{ kw }}"
+                       placeholder="Tìm khách hàng, số điện thoại...">
+                <button class="btn btn-spa" type="submit"><i class="bi bi-search"></i></button>
+                <a href="/lich-hen" class="btn btn-outline-secondary">Xóa lọc</a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="card card-spa p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+            <tr>
+                <th>Mã lịch hẹn</th>
+                <th>Khách hàng</th>
+                <th>Dịch vụ</th>
+                <th>Nhân viên</th>
+                <th>Thời gian</th>
+                <th>Trạng thái</th>
+                <th class="text-end">Thao tác</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for lh in lich_hens %}
+            {% set ct = lh.chiTietLH[0] if lh.chiTietLH else None %}
+            <tr>
+                <td class="fw-semibold">{{ lh.ma_hien_thi }}</td>
+                <td>
+                    <div>{{ lh.khachHang.tenND }}</div>
+                    <small class="text-muted">{{ lh.khachHang.sdt }}</small>
+                </td>
+                <td>{{ ct.dichVu.tenDV if ct else '-' }}</td>
+                <td>
+                    {% if ct and ct.kyThuatVien %}
+                    {{ ct.kyThuatVien.tenND }}
+                    {% else %}
+                    <span class="text-muted fst-italic">Chưa phân công</span>
+                    {% endif %}
+                </td>
+                <td>{{ lh.ngayDat.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td><span class="badge {{ lh.trangThai.badge_class }}">{{ lh.trangThai.label }}</span></td>
+                <td class="text-end">
+                    {% if lh.trangThai == TrangThaiLichHen.CHO_XAC_NHAN and current_user.vaiTro in [VaiTro.LE_TAN,
+                    VaiTro.QUAN_LY] %}
+                    <a href="/lich-hen/{{ lh.maLH }}/xac-nhan" class="btn btn-sm btn-spa">
+                        <i class="bi bi-check2 me-1"></i>Xác nhận
+                    </a>
+                    {% else %}
+                    <a href="/lich-hen/{{ lh.maLH }}" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-eye me-1"></i>Chi tiết
+                    </a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="text-center text-muted py-4">Không có lịch hẹn nào phù hợp.</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="small text-muted mt-2">Hiển thị {{ lich_hens|length }} lịch hẹn</div>
+</div>
+{% endblock %}

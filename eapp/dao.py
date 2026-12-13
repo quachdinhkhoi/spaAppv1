@@ -7,21 +7,6 @@ from eapp.models import (ChiTietHoaDon,ChiTietLichHen,DEFAULT_AVATAR,DichVu,HoaD
 from eapp.utils import calculate_line_amounts, hash_password
 
 
-def authenticate(username: str, password: str):
-    if not username or not password:
-        return None
-    hashed = hash_password(password)
-    return NguoiDung.query.filter(
-        NguoiDung.tenDangNhap == username.strip(),
-        NguoiDung.matKhau == hashed,).first()
-
-
-def get_user_by_id(user_id):
-    if not user_id:
-        return None
-    return db.session.get(NguoiDung, int(user_id))
-
-
 def register_khach_hang(ten_nd, sdt, email, ten_dang_nhap, mat_khau, avatar=None):
     ten_nd = (ten_nd or '').strip()
     sdt = (sdt or '').strip()
@@ -46,6 +31,89 @@ def register_khach_hang(ten_nd, sdt, email, ten_dang_nhap, mat_khau, avatar=None
     db.session.commit()
     return kh
 
+def create_nhan_vien(ten_nd, sdt, email, ten_dang_nhap, mat_khau, vai_tro: VaiTro, cccd=None, ngay_vao_lam=None):
+    role_cls_map = {
+        VaiTro.LE_TAN: LeTan,
+        VaiTro.KY_THUAT_VIEN: KyThuatVien,
+        VaiTro.THU_NGAN: ThuNgan,
+        VaiTro.QUAN_LY: QuanLy,
+        VaiTro.QUAN_TRI_VIEN: QuanTriVien,
+    }
+    cls = role_cls_map.get(vai_tro)
+    if not cls:
+        raise ValueError('Vai trò nhân viên không hợp lệ!')
+
+    if NguoiDung.query.filter_by(tenDangNhap=ten_dang_nhap.strip()).first():
+        raise ValueError('Tên đăng nhập đã tồn tại!')
+    if cccd and NhanVien.query.filter_by(cccd=cccd.strip()).first():
+        raise ValueError('Số CCCD đã tồn tại!')
+
+    nv = cls(
+        tenND=ten_nd.strip(),
+        sdt=sdt.strip(),
+        email=email.strip(),
+        tenDangNhap=ten_dang_nhap.strip(),
+        matKhau=hash_password(mat_khau),
+        avatar=DEFAULT_AVATAR,
+        ngayVaoLam=ngay_vao_lam or date.today(),
+        trangThai=True,
+        cccd=cccd.strip() if cccd else None,
+    )
+    db.session.add(nv)
+    db.session.commit()
+    return nv
+
+
+def get_or_create_khach_hang(ten_nd, sdt, email=None):
+    ten_nd = (ten_nd or '').strip()
+    sdt = (sdt or '').strip()
+    if not ten_nd or not sdt:
+        raise ValueError('Vui lòng nhập họ tên và số điện thoại khách hàng!')
+
+    existing = KhachHang.query.filter(KhachHang.sdt == sdt).first()
+    if existing:
+        if ten_nd and existing.tenND != ten_nd:
+            existing.tenND = ten_nd
+            db.session.commit()
+        return existing
+
+    base_username = f"kh_{sdt}"
+    username = base_username
+    idx = 1
+    while NguoiDung.query.filter_by(tenDangNhap=username).first():
+        idx += 1
+        username = f"{base_username}_{idx}"
+
+    kh = KhachHang(
+        tenND=ten_nd,
+        sdt=sdt,
+        email=(email or f"{username}@spa.local").strip(),
+        tenDangNhap=username,
+        matKhau=hash_password('123456'),
+        avatar=DEFAULT_AVATAR,
+    )
+    db.session.add(kh)
+    db.session.commit()
+    return kh
+
+
+####################################################
+
+
+def authenticate(username: str, password: str):
+    if not username or not password:
+        return None
+    hashed = hash_password(password)
+    return NguoiDung.query.filter(
+        NguoiDung.tenDangNhap == username.strip(),
+        NguoiDung.matKhau == hashed,).first()
+
+
+def get_user_by_id(user_id):
+    if not user_id:
+        return None
+    return db.session.get(NguoiDung, int(user_id))
+
 
 def change_password(user, mat_khau_cu, mat_khau_moi):
     if user.matKhau != hash_password(mat_khau_cu):
@@ -54,6 +122,9 @@ def change_password(user, mat_khau_cu, mat_khau_moi):
         raise ValueError('Mật khẩu mới phải có ít nhất 8 ký tự!')
     user.matKhau = hash_password(mat_khau_moi)
     db.session.commit()
+
+
+####################################################
 
 
 def load_dich_vu(kw=None, include_inactive=False):
@@ -74,6 +145,8 @@ def load_dich_vu(kw=None, include_inactive=False):
 def get_dich_vu(ma_dv):
     return db.session.get(DichVu, int(ma_dv))
 
+####################################################
+
 
 class DefaultQuyDinh:
     vatMacDinh = Decimal('10.00')
@@ -87,6 +160,8 @@ class DefaultQuyDinh:
 def get_active_quy_dinh():
     qd = QuyDinh.query.filter_by(trangThai=True).order_by(QuyDinh.maQuyDinh.desc()).first()
     return qd if qd else DefaultQuyDinh()
+
+####################################################
 
 
 INACTIVE_APPOINTMENT_STATUSES = [TrangThaiLichHen.DA_HUY, TrangThaiLichHen.DA_TU_CHOI]
@@ -252,3 +327,45 @@ def load_lich_hen(trang_thai=None, ma_ktv=None, ngay=None, kw=None, ma_kh=None):
 
 def get_lich_hen(ma_lh):
     return db.session.get(LichHen, int(ma_lh))
+
+####################################################
+
+def get_overview_stats():
+    today = date.today()
+    start_today = datetime.combine(today, datetime.min.time())
+    end_today = datetime.combine(today, datetime.max.time())
+
+    lich_hen_hom_nay = LichHen.query.filter(
+        LichHen.ngayDat >= start_today,
+        LichHen.ngayDat <= end_today,
+        ~LichHen.trangThai.in_(INACTIVE_APPOINTMENT_STATUSES),
+    ).count()
+
+    cho_xac_nhan = LichHen.query.filter(
+        LichHen.trangThai == TrangThaiLichHen.CHO_XAC_NHAN
+    ).count()
+
+    tong_khach_hang = KhachHang.query.count()
+
+    now = datetime.now()
+    doanh_thu_thang = (
+        db.session.query(func.coalesce(func.sum(HoaDon.tongTien), 0))
+        .filter(
+            HoaDon.trangThaiThanhToan == True,
+            extract('month', HoaDon.ngayThanhToan) == now.month,
+            extract('year', HoaDon.ngayThanhToan) == now.year,
+        )
+        .scalar()
+        or 0
+    )
+
+    lich_hen_gan_day = LichHen.query.order_by(LichHen.ngayDat.desc()).limit(6).all()
+
+    return {
+        'lich_hen_hom_nay': lich_hen_hom_nay,
+        'cho_xac_nhan': cho_xac_nhan,
+        'tong_khach_hang': tong_khach_hang,
+        'doanh_thu_thang': float(doanh_thu_thang),
+        'lich_hen_gan_day': lich_hen_gan_day,
+    }
+

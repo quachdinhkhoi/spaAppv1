@@ -40,15 +40,18 @@ def common_context():
         'format_vnd': format_vnd,
     }
 
+
 @login.user_loader
 def load_user(user_id):
     return dao.get_user_by_id(user_id)
+
 
 @app.route('/')
 def index():
     kw = request.args.get('kw', '')
     dich_vu = dao.load_dich_vu(kw=kw)
     return render_template('index.html', dich_vus=dich_vu, kw=kw)
+
 
 @app.route('/login', methods=['GET'])
 def login_view():
@@ -103,7 +106,6 @@ def register_view():
             return redirect(url_for('login_view'))
         except Exception as ex:
             return render_template('register.html', err_msg=str(ex))
-
     return render_template('register.html')
 
 
@@ -131,6 +133,7 @@ def doi_mat_khau():
         except Exception as ex:
             return render_template('doi_mat_khau.html', err_msg=str(ex))
     return render_template('doi_mat_khau.html')
+
 
 @app.route('/dat-lich-online', methods=['GET', 'POST'])
 @role_required(VaiTro.KHACH_HANG)
@@ -169,7 +172,6 @@ def dat_lich_online():
                 selected_dv=ma_dv or selected_dv,
                 err_msg=str(ex),
             )
-
     return render_template('dat_lich_online.html', dich_vus=dich_vus, selected_dv=selected_dv)
 
 
@@ -179,6 +181,75 @@ def lich_hen_cua_toi():
     lich_hens = dao.load_lich_hen(ma_kh=current_user.maND)
     return render_template('lich_hen_cua_toi.html', lich_hens=lich_hens)
 
+
+#============================================================
+
+@app.route('/lich-hen')
+@role_required(VaiTro.LE_TAN, VaiTro.QUAN_LY, VaiTro.QUAN_TRI_VIEN)
+def lich_hen_list():
+    tt_val = request.args.get('trang_thai', type=int)
+    trang_thai = TrangThaiLichHen(tt_val) if tt_val else None
+    ma_ktv = request.args.get('ma_ktv', type=int)
+    ngay = request.args.get('ngay', '')
+    kw = request.args.get('kw', '')
+
+    lich_hens = dao.load_lich_hen(trang_thai=trang_thai, ma_ktv=ma_ktv, ngay=ngay or None, kw=kw)
+    ktvs = KyThuatVien.query.filter_by(trangThai=True).order_by(KyThuatVien.tenND.asc()).all()
+    stats = dao.get_overview_stats()
+
+    return render_template(
+        'lich_hen/list.html',
+        lich_hens=lich_hens,
+        ktvs=ktvs,
+        stats=stats,
+        filter_tt=tt_val,
+        filter_ktv=ma_ktv,
+        filter_ngay=ngay,
+        kw=kw,
+    )
+
+
+@app.route('/lich-hen/them', methods=['GET', 'POST'])
+@role_required(VaiTro.LE_TAN, VaiTro.QUAN_LY)
+def lich_hen_create():
+    dich_vus = dao.load_dich_vu()
+
+    if request.method == 'POST':
+        ten_kh = request.form.get('tenND', '').strip()
+        sdt = request.form.get('sdt', '').strip()
+        ma_dv = request.form.get('maDichVu', type=int)
+        ngay_hen = request.form.get('ngayHen', '')
+        gio_hen = request.form.get('gioHen', '')
+        ma_ktv = request.form.get('maKyThuatVien', type=int)
+        ghi_chu = request.form.get('ghiChu', '')
+
+        try:
+            kh = dao.get_or_create_khach_hang(ten_kh, sdt)
+            bat_dau = _parse_datetime(ngay_hen, gio_hen)
+            ma_lt = current_user.maND if current_user.vaiTro == VaiTro.LE_TAN else None
+            lh = dao.create_lich_hen(
+                khach_hang_id=kh.maKH,
+                dich_vu_ids=[ma_dv] if ma_dv else [],
+                bat_dau=bat_dau,
+                ma_ktv=ma_ktv,
+                ma_le_tan=ma_lt,
+                ghi_chu=ghi_chu,
+                auto_confirm=True,
+                nguoi_cap_nhat=current_user.tenND,
+            )
+            flash(
+                f'Đã tạo & xác nhận lịch hẹn #{lh.ma_hien_thi} cho khách {kh.tenND}. Đã gửi thông báo xác nhận!',
+                'success',
+            )
+            return redirect(url_for('lich_hen_list'))
+        except Exception as ex:
+            return render_template(
+                'lich_hen/create.html',
+                dich_vus=dich_vus,
+                err_msg=str(ex),
+                form_data=request.form,
+            )
+    return render_template('lich_hen/create.html', dich_vus=dich_vus, form_data={})
 
 if __name__ == '__main__':
     with app.app_context():
