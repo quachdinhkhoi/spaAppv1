@@ -75,3 +75,180 @@ def get_dich_vu(ma_dv):
     return db.session.get(DichVu, int(ma_dv))
 
 
+class DefaultQuyDinh:
+    vatMacDinh = Decimal('10.00')
+    gioiHanKhachCuaNV = 5
+    chinhSachMaGiamGia = 1
+    giamGiaToiDa = 20
+    thoiLuongToiThieu = 15
+    thoiLuongToiDa = 120
+
+
+def get_active_quy_dinh():
+    qd = QuyDinh.query.filter_by(trangThai=True).order_by(QuyDinh.maQuyDinh.desc()).first()
+    return qd if qd else DefaultQuyDinh()
+
+
+INACTIVE_APPOINTMENT_STATUSES = [TrangThaiLichHen.DA_HUY, TrangThaiLichHen.DA_TU_CHOI]
+
+def count_khach_trong_ngay(ma_ktv, target_date: date, exclude_lich_hen_id=None) -> int:
+    start_day = datetime.combine(target_date, datetime.min.time())
+    end_day = datetime.combine(target_date, datetime.max.time())
+
+    query = (
+        db.session.query(func.count(func.distinct(ChiTietLichHen.maLichHen)))
+        .join(LichHen, ChiTietLichHen.maLichHen == LichHen.maLH)
+        .filter(
+            ChiTietLichHen.maKyThuatVien == ma_ktv,
+            ChiTietLichHen.thoiGianBatDau >= start_day,
+            ChiTietLichHen.thoiGianBatDau <= end_day,
+            ~LichHen.trangThai.in_(INACTIVE_APPOINTMENT_STATUSES),
+        )
+    )
+    if exclude_lich_hen_id:
+        query = query.filter(ChiTietLichHen.maLichHen != exclude_lich_hen_id)
+    return query.scalar() or 0
+
+
+def has_time_conflict(ma_ktv, bat_dau: datetime, ket_thuc: datetime, exclude_ct_id=None, exclude_lh_id=None) -> bool:
+    query = (
+        ChiTietLichHen.query
+        .join(LichHen, ChiTietLichHen.maLichHen == LichHen.maLH)
+        .filter(
+            ChiTietLichHen.maKyThuatVien == ma_ktv,
+            ~LichHen.trangThai.in_(INACTIVE_APPOINTMENT_STATUSES),
+            ChiTietLichHen.thoiGianBatDau < ket_thuc,
+            ChiTietLichHen.thoiGianKetThuc > bat_dau,
+        )
+    )
+    if exclude_ct_id:
+        query = query.filter(ChiTietLichHen.maChiTietLH != exclude_ct_id)
+    if exclude_lh_id:
+        query = query.filter(ChiTietLichHen.maLichHen != exclude_lh_id)
+    return query.first() is not None
+
+
+def check_ktv_hop_le(ma_ktv, bat_dau: datetime, ket_thuc: datetime, exclude_ct_id=None, exclude_lh_id=None):
+    ktv = db.session.get(KyThuatVien, int(ma_ktv))
+    if not ktv or not ktv.trangThai:
+        return False, 'Kỹ thuật viên không tồn tại hoặc đã ngừng làm việc.'
+
+    qd = get_active_quy_dinh()
+    so_khach = count_khach_trong_ngay(ktv.maKTV, bat_dau.date(), exclude_lich_hen_id=exclude_lh_id)
+    if so_khach >= qd.gioiHanKhachCuaNV:
+        return False, f'Kỹ thuật viên {ktv.tenND} đã đạt giới hạn {qd.gioiHanKhachCuaNV} khách/ngày.'
+
+    if has_time_conflict(ktv.maKTV, bat_dau, ket_thuc, exclude_ct_id=exclude_ct_id, exclude_lh_id=exclude_lh_id):
+        return False, f'Kỹ thuật viên {ktv.tenND} bị trùng lịch vào khung giờ này.'
+
+    return True, f'Còn trống ({so_khach}/{qd.gioiHanKhachCuaNV} khách/ngày)'
+
+
+def get_available_ktvs(bat_dau: datetime, thoi_luong_phut: int, exclude_ct_id=None, exclude_lh_id=None):
+    qd = get_active_quy_dinh()
+    ket_thuc = bat_dau + timedelta(minutes=int(thoi_luong_phut))
+    ktvs = KyThuatVien.query.filter_by(trangThai=True).order_by(KyThuatVien.tenND.asc()).all()
+
+    results = []
+    for ktv in ktvs:
+        so_khach = count_khach_trong_ngay(ktv.maKTV, bat_dau.date(), exclude_lich_hen_id=exclude_lh_id)
+        ok, msg = check_ktv_hop_le(ktv.maKTV, bat_dau, ket_thuc, exclude_ct_id=exclude_ct_id, exclude_lh_id=exclude_lh_id)
+        results.append({
+            'maKTV': ktv.maKTV,
+            'tenND': ktv.tenND,
+            'so_khach': so_khach,
+            'gioi_han': qd.gioiHanKhachCuaNV,
+            'available': ok,
+            'reason': msg,
+        })
+    return results
+
+def create_lich_hen( khach_hang_id: int, dich_vu_ids: list, bat_dau: datetime,ma_ktv=None, ma_le_tan=None,
+    ghi_chu=None,auto_confirm=False,nguoi_cap_nhat=None,):
+    if not dich_vu_ids:
+        raise ValueError('Vui lòng chọn ít nhất một dịch vụ!')
+    if bat_dau < datetime.now() - timedelta(minutes=5):
+        raise ValueError('Thời gian đặt lịch không được ở quá khứ!')
+
+    services = [get_dich_vu(dv_id) for dv_id in dich_vu_ids]
+    services = [s for s in services if s is not None and s.trangThai]
+    if not services:
+        raise ValueError('Dịch vụ được chọn không hợp lệ!')
+
+    total_duration = sum(s.thoiLuongDV for s in services)
+    ket_thuc_tong = bat_dau + timedelta(minutes=total_duration)
+
+    if auto_confirm and not ma_ktv:
+        raise ValueError('Lễ tân cần chọn kỹ thuật viên thực hiện khi xác nhận đặt lịch trực tiếp!')
+
+    if ma_ktv:
+        ok, msg = check_ktv_hop_le(int(ma_ktv), bat_dau, ket_thuc_tong)
+        if not ok:
+            raise ValueError(msg)
+
+    lh = LichHen(
+        ngayDat=bat_dau,
+        trangThai=TrangThaiLichHen.DA_XAC_NHAN if auto_confirm else TrangThaiLichHen.CHO_XAC_NHAN,
+        ghiChu=(ghi_chu or '').strip() or None,
+        maKhachHang=int(khach_hang_id),
+        maLeTan=int(ma_le_tan) if ma_le_tan else None,
+        ngayCapNhat=datetime.now(),
+        nguoiCapNhat=nguoi_cap_nhat,
+    )
+    db.session.add(lh)
+    db.session.flush()
+
+    cursor = bat_dau
+    for dv in services:
+        end_t = cursor + timedelta(minutes=dv.thoiLuongDV)
+        ct = ChiTietLichHen(
+            thoiLuong=dv.thoiLuongDV,
+            thoiGianBatDau=cursor,
+            thoiGianKetThuc=end_t,
+            donGiaApDung=dv.giaDV,
+            maDichVu=dv.maDV,
+            maLichHen=lh.maLH,
+            maKyThuatVien=int(ma_ktv) if ma_ktv else None,
+        )
+        db.session.add(ct)
+        cursor = end_t
+
+    db.session.commit()
+    return lh
+
+
+def load_lich_hen(trang_thai=None, ma_ktv=None, ngay=None, kw=None, ma_kh=None):
+    query = LichHen.query.join(KhachHang, LichHen.maKhachHang == KhachHang.maKH)
+
+    if trang_thai:
+        query = query.filter(LichHen.trangThai == trang_thai)
+
+    if ma_kh:
+        query = query.filter(LichHen.maKhachHang == int(ma_kh))
+
+    if ma_ktv:
+        query = query.filter(
+            LichHen.chiTietLH.any(ChiTietLichHen.maKyThuatVien == int(ma_ktv))
+        )
+
+    if ngay:
+        if isinstance(ngay, str):
+            ngay = datetime.strptime(ngay, '%Y-%m-%d').date()
+        start_day = datetime.combine(ngay, datetime.min.time())
+        end_day = datetime.combine(ngay, datetime.max.time())
+        query = query.filter(LichHen.ngayDat >= start_day, LichHen.ngayDat <= end_day)
+
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            or_(
+                KhachHang.tenND.contains(kw),
+                KhachHang.sdt.contains(kw),
+            )
+        )
+
+    return query.order_by(LichHen.ngayDat.desc(), LichHen.maLH.desc()).all()
+
+
+def get_lich_hen(ma_lh):
+    return db.session.get(LichHen, int(ma_lh))

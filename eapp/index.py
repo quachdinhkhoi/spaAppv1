@@ -5,7 +5,7 @@ from flask import flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from eapp import app, dao, login
 from eapp.models import KyThuatVien, TrangThaiLichHen, VaiTro
-from eapp.utils import role_required
+from eapp.utils import role_required, format_vnd
 
 
 def _home_route_for_user(user):
@@ -30,6 +30,15 @@ def _parse_datetime(ngay_str: str, gio_str: str) -> datetime:
     except ValueError:
         raise ValueError('Định dạng ngày hoặc giờ hẹn không hợp lệ!')
 
+
+@app.context_processor
+def common_context():
+    return {
+        'VaiTro': VaiTro,
+        'TrangThaiLichHen': TrangThaiLichHen,
+        'quy_dinh': dao.get_active_quy_dinh(),
+        'format_vnd': format_vnd,
+    }
 
 @login.user_loader
 def load_user(user_id):
@@ -123,7 +132,52 @@ def doi_mat_khau():
             return render_template('doi_mat_khau.html', err_msg=str(ex))
     return render_template('doi_mat_khau.html')
 
+@app.route('/dat-lich-online', methods=['GET', 'POST'])
+@role_required(VaiTro.KHACH_HANG)
+def dat_lich_online():
+    dich_vus = dao.load_dich_vu()
+    selected_dv = request.args.get('ma_dv', type=int)
 
+    if request.method == 'POST':
+        ma_dv = request.form.get('maDichVu', type=int)
+        ngay_hen = request.form.get('ngayHen', '')
+        gio_hen = request.form.get('gioHen', '')
+        ma_ktv = request.form.get('maKyThuatVien', type=int)
+        ghi_chu = request.form.get('ghiChu', '')
+
+        try:
+            bat_dau = _parse_datetime(ngay_hen, gio_hen)
+            lh = dao.create_lich_hen(
+                khach_hang_id=current_user.maND,
+                dich_vu_ids=[ma_dv] if ma_dv else [],
+                bat_dau=bat_dau,
+                ma_ktv=ma_ktv or None,
+                ma_le_tan=None,
+                ghi_chu=ghi_chu,
+                auto_confirm=False,
+                nguoi_cap_nhat=current_user.tenND,
+            )
+            flash(
+                f'Đặt lịch online thành công (Mã #{lh.ma_hien_thi}). Lễ tân sẽ xác nhận và thông báo lại bạn!',
+                'success',
+            )
+            return redirect(url_for('lich_hen_cua_toi'))
+        except Exception as ex:
+            return render_template(
+                'dat_lich_online.html',
+                dich_vus=dich_vus,
+                selected_dv=ma_dv or selected_dv,
+                err_msg=str(ex),
+            )
+
+    return render_template('dat_lich_online.html', dich_vus=dich_vus, selected_dv=selected_dv)
+
+
+@app.route('/lich-hen-cua-toi')
+@role_required(VaiTro.KHACH_HANG)
+def lich_hen_cua_toi():
+    lich_hens = dao.load_lich_hen(ma_kh=current_user.maND)
+    return render_template('lich_hen_cua_toi.html', lich_hens=lich_hens)
 
 
 if __name__ == '__main__':

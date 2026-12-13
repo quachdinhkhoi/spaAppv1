@@ -1,0 +1,90 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Đặt lịch trực tuyến{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a href="/" class="text-decoration-none">Trang chủ</a></li>
+            <li class="breadcrumb-item active">Đặt lịch online</li>
+        </ol>
+    </nav>
+    <h3 class="fw-bold">Đặt lịch dịch vụ trực tuyến</h3>
+    <p class="text-muted small">Chọn dịch vụ và khung giờ mong muốn. Lễ tân sẽ xác nhận lịch hẹn của bạn.</p>
+</div>
+
+<div class="card card-spa p-4">
+    <form method="post">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Khách hàng</label>
+                <input type="text" class="form-control" value="{{ current_user.tenND }} ({{ current_user.sdt }})"
+                       disabled>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Dịch vụ <span class="text-danger">*</span></label>
+                <select class="form-select" id="dvSelect" name="maDichVu" required>
+                    <option value="">-- Chọn dịch vụ --</option>
+                    {% for dv in dich_vus %}
+                        {% if selected_dv|string == dv.maDV|string %}
+                             <option value="{{ dv.maDV }}" selected>
+                                {{ dv.tenDV }} ({{ dv.thoiLuongDV }} phút - {{ format_vnd(dv.giaDV) }} đ)
+                             </option>
+                    {% else %}
+                            <option value="{{ dv.maDV }}">
+                                 {{ dv.tenDV }} ({{ dv.thoiLuongDV }} phút - {{ format_vnd(dv.giaDV) }} đ)
+                             </option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Ngày hẹn <span class="text-danger">*</span></label>
+                <input type="date" class="form-control" id="ngayInput" name="ngayHen" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Giờ hẹn <span class="text-danger">*</span></label>
+                <input type="time" class="form-control" id="gioInput" name="gioHen" value="09:00" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Kỹ thuật viên (tùy chọn)</label>
+                <select class="form-select" id="ktvSelect" name="maKyThuatVien">
+                    <option value="">Để lễ tân phân công sau</option>
+                </select>
+            </div>
+            <div class="col-12">
+                <label class="form-label fw-semibold">Ghi chú</label>
+                <textarea class="form-control" name="ghiChu" rows="3"
+                          placeholder="Ví dụ: Yêu cầu phòng yên tĩnh, da nhạy cảm...">
+                </textarea>
+            </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-4">
+            <a href="/" class="btn btn-outline-secondary">Hủy</a>
+            <button type="submit" class="btn btn-spa px-4">
+                <i class="bi bi-check-circle me-1"></i>Gửi yêu cầu đặt lịch
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const ngayInput = document.getElementById('ngayInput');
+        if (ngayInput && !ngayInput.value) {
+            ngayInput.value = new Date().toISOString().split('T')[0];
+        }
+        initKtvAvailabilityChecker({
+            dvId: 'dvSelect',
+            ngayId: 'ngayInput',
+            gioId: 'gioInput',
+            ktvId: 'ktvSelect',
+            infoId: 'ktvInfoBox',
+            optionalLabel: 'Để lễ tân phân công sau'
+        });
+    });
+</script>
+{% endblock %}
