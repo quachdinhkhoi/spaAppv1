@@ -12,7 +12,7 @@ def hash_password(password: str) -> str:
 def format_vnd(amount) -> str:
     if amount is None:
         return '0'
-    return f"{float(amount):.0f}"
+    return f"{float(amount):,.0f}".replace(',', '.')
 
 
 def calculate_line_amounts(don_gia, ty_le_giam_gia, vat_percent):

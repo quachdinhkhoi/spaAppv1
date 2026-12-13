@@ -1,0 +1,28 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Đổi mật khẩu{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-5">
+        <div class="card card-spa p-4">
+            <h4 class="fw-bold mb-3">Đổi mật khẩu</h4>
+            <form method="post">
+                <div class="mb-3">
+                    <label class="form-label">Mật khẩu hiện tại</label>
+                    <input type="password" class="form-control" name="matKhauCu" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Mật khẩu mới</label>
+                    <input type="password" class="form-control" name="matKhauMoi" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Xác nhận mật khẩu mới</label>
+                    <input type="password" class="form-control" name="xacNhan" required>
+                </div>
+                <button type="submit" class="btn btn-spa">Cập nhật mật khẩu</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
