@@ -1,0 +1,114 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Chỉnh sửa lịch hẹn #{{ lh.ma_hien_thi }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/lich-hen" class="text-decoration-none">Lịch hẹn</a></li>
+        <li class="breadcrumb-item"><a href="/lich-hen/{{ lh.maLH }}" class="text-decoration-none">Chi tiết lịch hẹn</a></li>
+        <li class="breadcrumb-item active">Chỉnh sửa</li>
+    </ol>
+</nav>
+
+<div class="mb-3">
+    <h3 class="fw-bold mb-1">Chỉnh sửa lịch hẹn</h3>
+    <p class="text-muted small mb-2">Cập nhật thông tin lịch hẹn #{{ lh.ma_hien_thi }} &ndash; {{ lh.khachHang.tenND }}</p>
+    <div class="d-flex gap-2">
+        <span class="badge {{ lh.trangThai.badge_class }}">{{ lh.trangThai.label }}</span>
+        <span class="badge bg-light text-dark border">#{{ lh.ma_hien_thi }}</span>
+        {% if ct %}<span class="badge bg-light text-dark border">{{ ct.dichVu.tenDV }}</span>{% endif %}
+    </div>
+</div>
+
+<div class="card card-spa p-4">
+    <h5 class="fw-bold mb-3">Thông tin lịch hẹn</h5>
+    <form method="post">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Họ tên khách hàng</label>
+                <input type="text" class="form-control" name="tenND" value="{{ lh.khachHang.tenND }}" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Số điện thoại</label>
+                <input type="text" class="form-control" name="sdt" value="{{ lh.khachHang.sdt }}" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Dịch vụ</label>
+                <select class="form-select" id="dvSelect" name="maDichVu" required>
+                    {% for dv in dich_vus %}
+                        {% if ct and ct.maDichVu == dv.maDV %}
+                            <option value="{{ dv.maDV }}" selected>
+                                {{ dv.tenDV }} ({{ dv.thoiLuongDV }} phút)
+                            </option>
+                        {% else %}
+                            <option value="{{ dv.maDV }}">
+                                {{ dv.tenDV }} ({{ dv.thoiLuongDV }} phút)
+                            </option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Nhân viên thực hiện</label>
+                <select class="form-select" id="ktvSelect" name="maKyThuatVien">
+                    <option value="">-- Chọn nhân viên --</option>
+                    {% for k in ktvs %}
+                        {% if ct and ct.maKyThuatVien == k.maKTV %}
+                            <option value="{{ k.maKTV }}" selected>{{ k.tenND }}</option>
+                        {% else %}
+                            <option value="{{ k.maKTV }}">{{ k.tenND }}</option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+                <div id="ktvInfoBox" class="alert alert-info py-2 px-3 small mt-2 mb-0">
+                    Đang kiểm tra lịch trống của kỹ thuật viên...
+                </div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Ngày hẹn</label>
+                <input type="date" class="form-control" id="ngayInput" name="ngayHen"
+                       value="{{ lh.ngayDat.strftime('%Y-%m-%d') }}" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Giờ hẹn</label>
+                <input type="time" class="form-control" id="gioInput" name="gioHen"
+                       value="{{ lh.ngayDat.strftime('%H:%M') }}" required>
+            </div>
+            <div class="col-12">
+                <label class="form-label fw-semibold">Ghi chú</label>
+                <textarea class="form-control" name="ghiChu" rows="3">{{ lh.ghiChu or '' }}</textarea>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+            <small class="text-muted">
+                {% if lh.ngayCapNhat %}
+                    Cập nhật lần cuối: {{ lh.ngayCapNhat.strftime('%d/%m/%Y %H:%M') }}
+                    {% if lh.nguoiCapNhat %} bởi {{ lh.nguoiCapNhat }}{% endif %}
+                {% endif %}
+            </small>
+            <div class="d-flex gap-2">
+                <a href="/lich-hen/{{ lh.maLH }}" class="btn btn-outline-secondary">Bỏ qua</a>
+                <button type="submit" class="btn btn-spa px-4"><i class="bi bi-check-lg me-1"></i>Lưu chỉnh sửa</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        initKtvAvailabilityChecker({
+            dvId: 'dvSelect',
+            ngayId: 'ngayInput',
+            gioId: 'gioInput',
+            ktvId: 'ktvSelect',
+            infoId: 'ktvInfoBox',
+            excludeLhId: Number("{{ lh.maLH }}"),
+            optionLabel: '-- Chọn nhân viên --'
+        });
+    });
+</script>
+{% endblock %}

@@ -97,6 +97,38 @@ def get_or_create_khach_hang(ten_nd, sdt, email=None):
     return kh
 
 
+
+
+def load_khach_hang(kw=None):
+    query = KhachHang.query
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            or_(
+                KhachHang.tenND.contains(kw),
+                KhachHang.sdt.contains(kw),
+                KhachHang.email.contains(kw),
+            )
+        )
+    return query.order_by(KhachHang.maKH.desc()).all()
+
+
+def load_nhan_vien(kw=None, vai_tro=None):
+    query = NhanVien.query
+    if vai_tro:
+        query = query.filter(NhanVien.vaiTro == vai_tro)
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            or_(
+                NhanVien.tenND.contains(kw),
+                NhanVien.sdt.contains(kw),
+                NhanVien.cccd.contains(kw),
+            )
+        )
+    return query.order_by(NhanVien.maNV.asc()).all()
+
+
 ####################################################
 
 
@@ -328,7 +360,57 @@ def load_lich_hen(trang_thai=None, ma_ktv=None, ngay=None, kw=None, ma_kh=None):
 def get_lich_hen(ma_lh):
     return db.session.get(LichHen, int(ma_lh))
 
-####################################################
+
+def confirm_lich_hen(ma_lh, ma_le_tan, ma_ktv, nguoi_cap_nhat):
+    lh = get_lich_hen(ma_lh)
+    if not lh:
+        raise ValueError('Không tìm thấy lịch hẹn!')
+    if lh.trangThai != TrangThaiLichHen.CHO_XAC_NHAN:
+        raise ValueError('Chỉ có thể xác nhận lịch hẹn đang ở trạng thái Chờ xác nhận!')
+    if not ma_ktv:
+        raise ValueError('Vui lòng chọn nhân viên kỹ thuật thực hiện!')
+
+    for ct in lh.chiTietLH:
+        ok, msg = check_ktv_hop_le(int(ma_ktv), ct.thoiGianBatDau, ct.thoiGianKetThuc, exclude_lh_id=lh.maLH)
+        if not ok:
+            raise ValueError(msg)
+        ct.maKyThuatVien = int(ma_ktv)
+
+    lh.trangThai = TrangThaiLichHen.DA_XAC_NHAN
+    lh.maLeTan = int(ma_le_tan)
+    lh.ngayCapNhat = datetime.now()
+    lh.nguoiCapNhat = nguoi_cap_nhat
+    db.session.commit()
+    return lh
+
+
+def reject_lich_hen(ma_lh, ma_le_tan, nguoi_cap_nhat):
+    lh = get_lich_hen(ma_lh)
+    if not lh:
+        raise ValueError('Không tìm thấy lịch hẹn!')
+    if lh.trangThai != TrangThaiLichHen.CHO_XAC_NHAN:
+        raise ValueError('Chỉ có thể từ chối lịch hẹn đang chờ xác nhận!')
+    lh.trangThai = TrangThaiLichHen.DA_TU_CHOI
+    lh.maLeTan = int(ma_le_tan)
+    lh.ngayCapNhat = datetime.now()
+    lh.nguoiCapNhat = nguoi_cap_nhat
+    db.session.commit()
+    return lh
+
+def cancel_lich_hen(ma_lh, nguoi_cap_nhat):
+    lh = get_lich_hen(ma_lh)
+    if not lh:
+        raise ValueError('Không tìm thấy lịch hẹn!')
+    if lh.trangThai in [TrangThaiLichHen.HOAN_THANH, TrangThaiLichHen.DA_HUY]:
+        raise ValueError('Không thể hủy lịch hẹn này!')
+    lh.trangThai = TrangThaiLichHen.DA_HUY
+    lh.ngayCapNhat = datetime.now()
+    lh.nguoiCapNhat = nguoi_cap_nhat
+    db.session.commit()
+    return lh
+
+
+# ==============================================================================
 
 def get_overview_stats():
     today = date.today()

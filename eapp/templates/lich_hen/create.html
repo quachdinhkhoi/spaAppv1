@@ -36,11 +36,11 @@
                              <option value="{{ dv.maDV }}" selected>
                                 {{ dv.tenDV }} ({{ dv.thoiLuongDV }} phút - {{ format_vnd(dv.giaDV) }} đ)
                              </option>
-                         {% else %}
+                        {% else %}
                              <option value="{{ dv.maDV }}">
                                  {{ dv.tenDV }} ({{ dv.thoiLuongDV }} phút - {{ format_vnd(dv.giaDV) }} đ)
                              </option>
-                          {% endif %}
+                        {% endif %}
                     {% endfor %}
                 </select>
             </div>

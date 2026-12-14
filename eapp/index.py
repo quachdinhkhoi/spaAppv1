@@ -72,11 +72,8 @@ def login_process():
     if not u:
         return render_template('login.html', err_msg='Tên đăng nhập hoặc mật khẩu không đúng!')
 
-    if hasattr(u, 'trangThai') and not u.trangThai:
-        return render_template('login.html', err_msg='Tài khoản nhân viên này đã ngừng hoạt động!')
-
     login_user(user=u)
-    flash(f'Chào mừng {u.tenND} ({u.vaiTro.label}) đăng nhập thành công!', 'success')
+    flash(f'Đăng nhập thành công!', 'success')
 
     next_url = request.args.get('next')
     if next_url and next_url.startswith('/'):
@@ -238,7 +235,7 @@ def lich_hen_create():
                 nguoi_cap_nhat=current_user.tenND,
             )
             flash(
-                f'Đã tạo & xác nhận lịch hẹn #{lh.ma_hien_thi} cho khách {kh.tenND}. Đã gửi thông báo xác nhận!',
+                f'Đã tạo & xác nhận lịch hẹn #{lh.ma_hien_thi} cho khách {kh.tenND}.',
                 'success',
             )
             return redirect(url_for('lich_hen_list'))
@@ -251,6 +248,134 @@ def lich_hen_create():
             )
     return render_template('lich_hen/create.html', dich_vus=dich_vus, form_data={})
 
+
+@app.route('/lich-hen/<int:ma_lh>')
+@role_required(VaiTro.LE_TAN, VaiTro.QUAN_LY, VaiTro.QUAN_TRI_VIEN, VaiTro.THU_NGAN)
+def lich_hen_detail(ma_lh):
+    lh = dao.get_lich_hen(ma_lh)
+    if not lh:
+        flash('Không tìm thấy lịch hẹn!', 'danger')
+        return redirect(url_for('lich_hen_list'))
+    return render_template('lich_hen/detail.html', lh=lh)
+
+
+@app.route('/lich-hen/<int:ma_lh>/xac-nhan', methods=['GET', 'POST'])
+@role_required(VaiTro.LE_TAN, VaiTro.QUAN_LY)
+def lich_hen_confirm(ma_lh):
+    lh = dao.get_lich_hen(ma_lh)
+    if not lh:
+        flash('Không tìm thấy lịch hẹn!', 'danger')
+        return redirect(url_for('lich_hen_list'))
+
+    ct = lh.chiTietLH[0] if lh.chiTietLH else None
+    bat_dau = ct.thoiGianBatDau if ct else lh.ngayDat
+    thoi_luong = sum(c.thoiLuong for c in lh.chiTietLH) if lh.chiTietLH else 60
+    ktv_options = dao.get_available_ktvs(bat_dau, thoi_luong, exclude_lh_id=lh.maLH)
+
+    if request.method == 'POST':
+        action = request.form.get('action', 'confirm')
+        ma_lt = current_user.maND if current_user.vaiTro == VaiTro.LE_TAN else None
+        try:
+            if action == 'reject':
+                if not ma_lt:
+                    first_lt = dao.load_nhan_vien(vai_tro=VaiTro.LE_TAN)
+                    ma_lt = first_lt[0].maLT if first_lt else None
+                dao.reject_lich_hen(ma_lh, ma_lt, current_user.tenND)
+                flash(f'Đã từ chối lịch hẹn #{lh.ma_hien_thi}.', 'warning')
+                return redirect(url_for('lich_hen_list'))
+            else:
+                ma_ktv = request.form.get('maKyThuatVien', type=int)
+                if not ma_lt:
+                    first_lt = dao.load_nhan_vien(vai_tro=VaiTro.LE_TAN)
+                    if not first_lt:
+                        raise ValueError('Chưa có tài khoản lễ tân trong hệ thống!')
+                    ma_lt = first_lt[0].maLT
+                dao.confirm_lich_hen(ma_lh, ma_lt, ma_ktv, current_user.tenND)
+                flash(
+                    f'Xác nhận lịch hẹn #{lh.ma_hien_thi} thành công và đã phân công kỹ thuật viên!',
+                    'success',
+                )
+                return redirect(url_for('lich_hen_list'))
+        except Exception as ex:
+            return render_template(
+                'lich_hen/confirm.html',
+                lh=lh,
+                ct=ct,
+                ktv_options=ktv_options,
+                err_msg=str(ex),
+            )
+    return render_template('lich_hen/confirm.html', lh=lh, ct=ct, ktv_options=ktv_options)
+
+
+@app.route('/lich-hen/<int:ma_lh>/sua', methods=['GET', 'POST'])
+@role_required(VaiTro.LE_TAN, VaiTro.QUAN_LY)
+def lich_hen_edit(ma_lh):
+    lh = dao.get_lich_hen(ma_lh)
+    if not lh:
+        flash('Không tìm thấy lịch hẹn!', 'danger')
+        return redirect(url_for('lich_hen_list'))
+
+    dich_vus = dao.load_dich_vu()
+    ct = lh.chiTietLH[0] if lh.chiTietLH else None
+
+    if request.method == 'POST':
+        ten_kh = request.form.get('tenND', '').strip()
+        sdt = request.form.get('sdt', '').strip()
+        ma_dv = request.form.get('maDichVu', type=int)
+        ngay_hen = request.form.get('ngayHen', '')
+        gio_hen = request.form.get('gioHen', '')
+        ma_ktv = request.form.get('maKyThuatVien', type=int)
+        ghi_chu = request.form.get('ghiChu', '')
+
+        try:
+            bat_dau = _parse_datetime(ngay_hen, gio_hen)
+            dao.update_lich_hen(
+                ma_lh=ma_lh,
+                ten_kh=ten_kh,
+                sdt=sdt,
+                ma_dv=ma_dv,
+                bat_dau=bat_dau,
+                ma_ktv=ma_ktv,
+                ghi_chu=ghi_chu,
+                nguoi_cap_nhat=current_user.tenND,
+            )
+            flash(f'Đã cập nhật lịch hẹn #{lh.ma_hien_thi}!', 'success')
+            return redirect(url_for('lich_hen_detail', ma_lh=ma_lh))
+        except Exception as ex:
+            ktvs = KyThuatVien.query.filter_by(trangThai=True).all()
+            return render_template(
+                'lich_hen/edit.html',
+                lh=lh,
+                ct=ct,
+                dich_vus=dich_vus,
+                ktvs=ktvs,
+                err_msg=str(ex),
+            )
+
+    ktvs = KyThuatVien.query.filter_by(trangThai=True).all()
+    return render_template('lich_hen/edit.html', lh=lh, ct=ct, dich_vus=dich_vus, ktvs=ktvs)
+
+@app.route('/lich-hen/<int:ma_lh>/huy', methods=['POST'])
+@login_required
+def lich_hen_cancel(ma_lh):
+    lh = dao.get_lich_hen(ma_lh)
+    if not lh:
+        flash('Không tìm thấy lịch hẹn!', 'danger')
+        return redirect(url_for('index'))
+
+    if current_user.vaiTro == VaiTro.KHACH_HANG and lh.maKhachHang != current_user.maND:
+        flash('Bạn không có quyền hủy lịch hẹn của người khác!', 'danger')
+        return redirect(url_for('lich_hen_cua_toi'))
+
+    try:
+        dao.cancel_lich_hen(ma_lh, current_user.tenND)
+        flash(f'Đã hủy lịch hẹn #{lh.ma_hien_thi}.', 'info')
+    except Exception as ex:
+        flash(str(ex), 'danger')
+
+    if current_user.vaiTro == VaiTro.KHACH_HANG:
+        return redirect(url_for('lich_hen_cua_toi'))
+    return redirect(url_for('lich_hen_list'))
 
 
 if __name__ == '__main__':
