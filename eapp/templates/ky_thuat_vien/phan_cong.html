@@ -5,9 +5,6 @@
 {% block content %}
 <div class="mb-3">
     <h3 class="fw-bold mb-1">Danh sách lịch phân công</h3>
-    <p class="text-muted small mb-0">
-        Danh sách lịch hẹn được phân công cho kỹ thuật viên <strong>{{ current_user.tenND }}</strong>
-    </p>
 </div>
 
 <div class="card card-spa p-3 mb-3">
@@ -18,7 +15,6 @@
                 <option value="">Tất cả</option>
                 {% set ds_trang_thai = [
                     (TrangThaiLichHen.DA_XAC_NHAN.value, 'Đã xác nhận'),
-                    (TrangThaiLichHen.DANG_THUC_HIEN.value, 'Đang thực hiện'),
                     (TrangThaiLichHen.HOAN_THANH.value, 'Hoàn thành')
                 ] %}
                 {% for val, label in ds_trang_thai %}
@@ -66,13 +62,25 @@
                     <td>{{ ct.lichHen.khachHang.tenND }}</td>
                     <td>{{ ct.dichVu.tenDV }} ({{ ct.thoiLuong }} phút)</td>
                     <td>{{ ct.kyThuatVien.tenND }}</td>
-                    <td>{{ ct.thoiGianBatDau.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td>
+                        {% if ct.phieuDichVu %}
+                            {{ ct.phieuDichVu.thoiLuongThucTe }} phút
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
                     <td><span class="badge {{ ct.lichHen.trangThai.badge_class }}">{{ ct.lichHen.trangThai.label }}</span></td>
                     <td class="text-end">
                         {% if current_user.vaiTro == VaiTro.KY_THUAT_VIEN %}
-                        <a href="/phan-cong/{{ ct.maChiTietLH }}/phieu-dich-vu" class="btn btn-sm btn-spa">
-                            {{ 'Cập nhật phiếu DV' if ct.phieuDichVu else 'Lập Phiếu dịch vụ' }}
-                        </a>
+                            {% if ct.phieuDichVu %}
+                                <button type="button" class="btn btn-sm btn-success" disabled>
+                                    Hoàn thành
+                                </button>
+                            {% else %}
+                                <a href="/phan-cong/{{ ct.maChiTietLH }}/phieu-dich-vu" class="btn btn-sm btn-spa">
+                                    Lập Phiếu dịch vụ
+                                </a>
+                            {% endif %}
                         {% endif %}
                     </td>
                 </tr>

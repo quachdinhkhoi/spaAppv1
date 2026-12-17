@@ -54,7 +54,6 @@ def index():
 
 
 #===============================================================
-
 @app.route('/login', methods=['GET'])
 def login_view():
     if current_user.is_authenticated:
@@ -135,7 +134,6 @@ def doi_mat_khau():
 
 
 #===================================================================
-
 @app.route('/dat-lich-online', methods=['GET', 'POST'])
 @role_required(VaiTro.KHACH_HANG)
 def dat_lich_online():
@@ -162,7 +160,7 @@ def dat_lich_online():
                 nguoi_cap_nhat=current_user.tenND,
             )
             flash(
-                f'Đặt lịch online thành công (Mã #{lh.ma_hien_thi}). Lễ tân sẽ xác nhận và thông báo lại bạn!','success',)
+                f'Đặt lịch online thành công. Lễ tân sẽ xác nhận và thông báo lại bạn!','success',)
             return redirect(url_for('lich_hen_cua_toi'))
         except Exception as ex:
             return render_template(
@@ -182,7 +180,6 @@ def lich_hen_cua_toi():
 
 
 #============================================================
-
 @app.route('/lich-hen')
 @role_required(VaiTro.LE_TAN, VaiTro.QUAN_LY, VaiTro.QUAN_TRI_VIEN)
 def lich_hen_list():
@@ -235,7 +232,7 @@ def lich_hen_create():
                 auto_confirm=True,
                 nguoi_cap_nhat=current_user.tenND,
             )
-            flash(f'Đã tạo & xác nhận lịch hẹn #{lh.ma_hien_thi}.','success',)
+            flash(f'Đã tạo & xác nhận lịch hẹn.','success',)
             return redirect(url_for('lich_hen_list'))
         except Exception as ex:
             return render_template(
@@ -297,7 +294,7 @@ def lich_hen_confirm(ma_lh):
                     first_lt = dao.load_nhan_vien(vai_tro=VaiTro.LE_TAN)
                     ma_lt = first_lt[0].maLT if first_lt else None
                 dao.reject_lich_hen(ma_lh, ma_lt, current_user.tenND)
-                flash(f'Đã từ chối lịch hẹn #{lh.ma_hien_thi}.', 'warning')
+                flash(f'Đã từ chối lịch hẹn.', 'warning')
                 return redirect(url_for('lich_hen_list'))
             else:
                 ma_ktv = request.form.get('maKyThuatVien', type=int)
@@ -307,7 +304,7 @@ def lich_hen_confirm(ma_lh):
                         raise ValueError('Chưa có tài khoản lễ tân trong hệ thống!')
                     ma_lt = first_lt[0].maLT
                 dao.confirm_lich_hen(ma_lh, ma_lt, ma_ktv, current_user.tenND)
-                flash(f'Xác nhận lịch hẹn #{lh.ma_hien_thi} thành công!','success',)
+                flash(f'Xác nhận lịch hẹn thành công!','success',)
                 return redirect(url_for('lich_hen_list'))
         except Exception as ex:
             return render_template('lich_hen/confirm.html'
@@ -347,7 +344,7 @@ def lich_hen_edit(ma_lh):
                 ghi_chu=ghi_chu,
                 nguoi_cap_nhat=current_user.tenND,
             )
-            flash(f'Đã cập nhật lịch hẹn #{lh.ma_hien_thi}!', 'success')
+            flash(f'Đã cập nhật lịch hẹn!', 'success')
             return redirect(url_for('lich_hen_detail', ma_lh=ma_lh))
         except Exception as ex:
             ktvs = KyThuatVien.query.filter_by(trangThai=True).all()
@@ -376,7 +373,7 @@ def lich_hen_cancel(ma_lh):
 
     try:
         dao.cancel_lich_hen(ma_lh, current_user.tenND)
-        flash(f'Đã hủy lịch hẹn #{lh.ma_hien_thi}.', 'info')
+        flash(f'Đã hủy lịch hẹn.', 'info')
     except Exception as ex:
         flash(str(ex), 'danger')
 
@@ -442,8 +439,40 @@ def phan_cong_list():
         kw=kw,
     )
 
-#=============================================================
 
+@app.route('/phan-cong/<int:ma_ct_lh>/phieu-dich-vu', methods=['GET', 'POST'])
+@role_required(VaiTro.KY_THUAT_VIEN)
+def lap_phieu_dich_vu(ma_ct_lh):
+    ct = dao.get_chi_tiet_lich_hen(ma_ct_lh)
+    if not ct or ct.maKyThuatVien != current_user.maND:
+        flash('Không tìm thấy lịch phân công hợp lệ của bạn!', 'danger')
+        return redirect(url_for('phan_cong_list'))
+
+    if request.method == 'POST':
+        thoi_luong_thuc_te = request.form.get('thoiLuongThucTe', type=int)
+        ghi_chu = request.form.get('ghiChu', '')
+        phan_hoi = request.form.get('phanHoiKH', '')
+        tt_val = request.form.get('trangThaiThucHien', type=int)
+        trang_thai_lh = TrangThaiLichHen(tt_val) if tt_val else TrangThaiLichHen.HOAN_THANH
+
+        try:
+            dao.save_phieu_dich_vu(
+                ma_ktv=current_user.maND,
+                ma_ct_lh=ma_ct_lh,
+                thoi_luong_thuc_te=thoi_luong_thuc_te,
+                ghi_chu=ghi_chu,
+                phan_hoi_kh=phan_hoi,
+                trang_thai_lh=trang_thai_lh,
+                nguoi_cap_nhat=current_user.tenND,
+            )
+            flash(f'Đã lưu phiếu dịch vụ cho lịch hẹn!', 'success')
+            return redirect(url_for('phan_cong_list'))
+        except Exception as ex:
+            return render_template('ky_thuat_vien/phieu_dich_vu.html', ct=ct, err_msg=str(ex))
+
+    return render_template('ky_thuat_vien/phieu_dich_vu.html', ct=ct)
+
+#=============================================================
 @app.route('/overview')
 @login_required
 def overview():

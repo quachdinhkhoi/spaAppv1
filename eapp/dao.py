@@ -483,6 +483,48 @@ def get_chi_tiet_lich_hen(ma_ct_lh):
     return db.session.get(ChiTietLichHen, int(ma_ct_lh))
 
 
+def save_phieu_dich_vu(ma_ktv, ma_ct_lh, thoi_luong_thuc_te, ghi_chu, phan_hoi_kh, trang_thai_lh, nguoi_cap_nhat):
+    ct = get_chi_tiet_lich_hen(ma_ct_lh)
+    if not ct:
+        raise ValueError('Không tìm thấy chi tiết lịch hẹn!')
+    if ct.maKyThuatVien != int(ma_ktv):
+        raise ValueError('Bạn không được phân công thực hiện dịch vụ này!')
+
+    qd = get_active_quy_dinh()
+    thoi_luong = int(thoi_luong_thuc_te)
+    if thoi_luong < qd.thoiLuongToiThieu or thoi_luong > qd.thoiLuongToiDa:
+        raise ValueError(
+            f'Thời lượng thực tế phải từ {qd.thoiLuongToiThieu} đến {qd.thoiLuongToiDa} phút theo quy định!'
+        )
+
+    if ct.phieuDichVu:
+        pdv = ct.phieuDichVu
+        pdv.thoiLuongThucTe = thoi_luong
+        pdv.ghiChu = (ghi_chu or '').strip()
+        pdv.phanHoiKH = (phan_hoi_kh or '').strip()
+        pdv.ngayLap = datetime.now()
+    else:
+        pdv = PhieuDichVu(
+            ngayLap=datetime.now(),
+            thoiLuongThucTe=thoi_luong,
+            giaDV=ct.donGiaApDung,
+            ghiChu=(ghi_chu or '').strip(),
+            phanHoiKH=(phan_hoi_kh or '').strip(),
+            maKTV=int(ma_ktv),
+            maChiTietLH=ct.maChiTietLH,
+        )
+        db.session.add(pdv)
+
+    if trang_thai_lh in [TrangThaiLichHen.DANG_THUC_HIEN, TrangThaiLichHen.HOAN_THANH]:
+        ct.lichHen.trangThai = trang_thai_lh
+    else:
+        ct.lichHen.trangThai = TrangThaiLichHen.HOAN_THANH
+
+    ct.lichHen.ngayCapNhat = datetime.now()
+    ct.lichHen.nguoiCapNhat = nguoi_cap_nhat
+    db.session.commit()
+    return pdv
+
 # ==============================================================================
 
 def get_overview_stats():

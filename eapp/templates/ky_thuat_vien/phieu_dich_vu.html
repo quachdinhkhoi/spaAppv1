@@ -1,0 +1,70 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Lập phiếu dịch vụ{% endblock %}
+
+{% block content %}
+
+<h3 class="fw-bold mb-1">Lập phiếu dịch vụ</h3>
+
+<div class="card card-spa p-4">
+    <h5 class="fw-bold mb-3">Thông tin phiếu dịch vụ</h5>
+
+    <div class="row g-2 mb-4">
+        <div class="col-md-4"><div class="border rounded p-2 small"><strong>Dịch vụ:</strong> {{ ct.dichVu.tenDV }}</div></div>
+        <div class="col-md-4"><div class="border rounded p-2 small"><strong>Ngày thực hiện:</strong> {{ ct.thoiGianBatDau.strftime('%d/%m/%Y') }}</div></div>
+        <div class="col-md-4"><div class="border rounded p-2 small"><strong>Giá dịch vụ:</strong> {{ format_vnd(ct.donGiaApDung) }} đ</div></div>
+        <div class="col-md-4"><div class="border rounded p-2 small"><strong>Khách hàng:</strong> {{ ct.lichHen.khachHang.tenND }}</div></div>
+        <div class="col-md-4"><div class="border rounded p-2 small"><strong>Kỹ thuật viên:</strong> {{ ct.kyThuatVien.tenND }}</div></div>
+        <div class="col-md-4"><div class="border rounded p-2 small"><strong>Giờ hẹn:</strong> {{ ct.thoiGianBatDau.strftime('%H:%M') }}</div></div>
+    </div>
+
+    <form method="post">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">
+                    Thời lượng thực hiện thực tế (phút) <span class="text-danger">*</span>
+                </label>
+                <input type="number" class="form-control" name="thoiLuongThucTe"
+                       min="{{ quy_dinh.thoiLuongToiThieu }}" max="{{ quy_dinh.thoiLuongToiDa }}"
+                       value="{{ ct.phieuDichVu.thoiLuongThucTe if ct.phieuDichVu else ct.thoiLuong }}" required>
+                <div class="form-text">Theo quy định: từ {{ quy_dinh.thoiLuongToiThieu }} đến {{ quy_dinh.thoiLuongToiDa }} phút.</div>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Trạng thái thực hiện</label>
+                <div class="form-check mt-2">
+                    <input class="form-check-input" type="checkbox" id="chkHoanThanh"
+                           name="trangThaiThucHien" value="{{ TrangThaiLichHen.HOAN_THANH.value }}" required>
+                    <label class="form-check-label fw-semibold" for="chkHoanThanh">
+                        Hoàn thành
+                    </label>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <label class="form-label fw-semibold">Ghi chú thực hiện</label>
+                <textarea class="form-control" name="ghiChu" rows="3"
+                          placeholder="Ví dụ: Da nhạy cảm, yêu cầu phòng yên tĩnh...">{{ ct.phieuDichVu.ghiChu if ct.phieuDichVu else (ct.lichHen.ghiChu or '') }}</textarea>
+            </div>
+
+            <div class="col-12">
+                <label class="form-label fw-semibold">Phản hồi của khách hàng</label>
+                <textarea class="form-control" name="phanHoiKH" rows="2"
+                          placeholder="Ghi nhận phản hồi sau khi hoàn tất dịch vụ...">{{ ct.phieuDichVu.phanHoiKH if ct.phieuDichVu else '' }}</textarea>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+            <small class="text-muted">
+                {% if ct.phieuDichVu %}
+                    Lập lần cuối: {{ ct.phieuDichVu.ngayLap.strftime('%d/%m/%Y %H:%M') }}
+                {% endif %}
+            </small>
+            <div class="d-flex gap-2">
+                <a href="/phan-cong" class="btn btn-danger px-4">Quay lại</a>
+                <button type="submit" class="btn btn-spa px-4"><i class="bi bi-save me-1"></i>Lưu Phiếu Dịch Vụ</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
