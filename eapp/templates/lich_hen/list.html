@@ -6,10 +6,6 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
         <h3 class="fw-bold mb-1">Quản lý lịch hẹn</h3>
-        <p class="text-muted small mb-0">
-            Hôm nay có <strong>{{ stats.lich_hen_hom_nay }}</strong> lịch hẹn &bull;
-            <strong>{{ stats.cho_xac_nhan }}</strong> lịch đang chờ xác nhận
-        </p>
     </div>
     {% if current_user.vaiTro in [VaiTro.LE_TAN, VaiTro.QUAN_LY] %}
     <a href="/lich-hen/them" class="btn btn-spa px-3">

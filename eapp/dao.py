@@ -7,6 +7,32 @@ from eapp.models import (ChiTietHoaDon,ChiTietLichHen,DEFAULT_AVATAR,DichVu,HoaD
 from eapp.utils import calculate_line_amounts, hash_password
 
 
+
+def authenticate(username: str, password: str):
+    if not username or not password:
+        return None
+    hashed = hash_password(password)
+    return NguoiDung.query.filter(
+        NguoiDung.tenDangNhap == username.strip(),
+        NguoiDung.matKhau == hashed,).first()
+
+
+def get_user_by_id(user_id):
+    if not user_id:
+        return None
+    return db.session.get(NguoiDung, int(user_id))
+
+
+def change_password(user, mat_khau_cu, mat_khau_moi):
+    if user.matKhau != hash_password(mat_khau_cu):
+        raise ValueError('Mật khẩu hiện tại không chính xác!')
+    if not mat_khau_moi or len(mat_khau_moi.strip()) < 8:
+        raise ValueError('Mật khẩu mới phải có ít nhất 8 ký tự!')
+    user.matKhau = hash_password(mat_khau_moi)
+    db.session.commit()
+
+
+#================================================================
 def register_khach_hang(ten_nd, sdt, email, ten_dang_nhap, mat_khau, avatar=None):
     ten_nd = (ten_nd or '').strip()
     sdt = (sdt or '').strip()
@@ -97,8 +123,6 @@ def get_or_create_khach_hang(ten_nd, sdt, email=None):
     return kh
 
 
-
-
 def load_khach_hang(kw=None):
     query = KhachHang.query
     if kw:
@@ -129,35 +153,7 @@ def load_nhan_vien(kw=None, vai_tro=None):
     return query.order_by(NhanVien.maNV.asc()).all()
 
 
-####################################################
-
-
-def authenticate(username: str, password: str):
-    if not username or not password:
-        return None
-    hashed = hash_password(password)
-    return NguoiDung.query.filter(
-        NguoiDung.tenDangNhap == username.strip(),
-        NguoiDung.matKhau == hashed,).first()
-
-
-def get_user_by_id(user_id):
-    if not user_id:
-        return None
-    return db.session.get(NguoiDung, int(user_id))
-
-
-def change_password(user, mat_khau_cu, mat_khau_moi):
-    if user.matKhau != hash_password(mat_khau_cu):
-        raise ValueError('Mật khẩu hiện tại không chính xác!')
-    if not mat_khau_moi or len(mat_khau_moi.strip()) < 8:
-        raise ValueError('Mật khẩu mới phải có ít nhất 8 ký tự!')
-    user.matKhau = hash_password(mat_khau_moi)
-    db.session.commit()
-
-
-####################################################
-
+#====================================================================
 
 def load_dich_vu(kw=None, include_inactive=False):
     query = DichVu.query
@@ -174,11 +170,48 @@ def load_dich_vu(kw=None, include_inactive=False):
     return query.order_by(DichVu.maDV.asc()).all()
 
 
+def save_dich_vu(ten_dv, gia_dv, thoi_luong_dv, mo_ta='', trang_thai=True, ma_dv=None):
+    qd = get_active_quy_dinh()
+    ten_dv = (ten_dv or '').strip()
+    gia = Decimal(str(gia_dv))
+    thoi_luong = int(thoi_luong_dv)
+
+    if not ten_dv:
+        raise ValueError('Tên dịch vụ không được để trống!')
+    if gia <= 0:
+        raise ValueError('Giá dịch vụ phải lớn hơn 0!')
+    if thoi_luong < qd.thoiLuongToiThieu or thoi_luong > qd.thoiLuongToiDa:
+        raise ValueError(
+            f'Thời lượng dịch vụ phải từ {qd.thoiLuongToiThieu} đến {qd.thoiLuongToiDa} phút theo quy định!'
+        )
+
+    if ma_dv:
+        dv = get_dich_vu(ma_dv)
+        if not dv:
+            raise ValueError('Không tìm thấy dịch vụ!')
+        dv.tenDV = ten_dv
+        dv.giaDV = gia
+        dv.thoiLuongDV = thoi_luong
+        dv.moTa = mo_ta
+        dv.trangThai = bool(trang_thai)
+    else:
+        dv = DichVu(
+            tenDV=ten_dv,
+            giaDV=gia,
+            thoiLuongDV=thoi_luong,
+            moTa=mo_ta,
+            trangThai=bool(trang_thai),
+        )
+        db.session.add(dv)
+
+    db.session.commit()
+    return dv
+
+
 def get_dich_vu(ma_dv):
     return db.session.get(DichVu, int(ma_dv))
 
-####################################################
-
+#============================================================================
 
 class DefaultQuyDinh:
     vatMacDinh = Decimal('10.00')
@@ -193,8 +226,8 @@ def get_active_quy_dinh():
     qd = QuyDinh.query.filter_by(trangThai=True).order_by(QuyDinh.maQuyDinh.desc()).first()
     return qd if qd else DefaultQuyDinh()
 
-####################################################
 
+#============================================================================
 
 INACTIVE_APPOINTMENT_STATUSES = [TrangThaiLichHen.DA_HUY, TrangThaiLichHen.DA_TU_CHOI]
 
@@ -269,6 +302,7 @@ def get_available_ktvs(bat_dau: datetime, thoi_luong_phut: int, exclude_ct_id=No
             'reason': msg,
         })
     return results
+
 
 def create_lich_hen( khach_hang_id: int, dich_vu_ids: list, bat_dau: datetime,ma_ktv=None, ma_le_tan=None,
     ghi_chu=None,auto_confirm=False,nguoi_cap_nhat=None,):
@@ -353,7 +387,6 @@ def load_lich_hen(trang_thai=None, ma_ktv=None, ngay=None, kw=None, ma_kh=None):
                 KhachHang.sdt.contains(kw),
             )
         )
-
     return query.order_by(LichHen.ngayDat.desc(), LichHen.maLH.desc()).all()
 
 
@@ -397,6 +430,7 @@ def reject_lich_hen(ma_lh, ma_le_tan, nguoi_cap_nhat):
     db.session.commit()
     return lh
 
+
 def cancel_lich_hen(ma_lh, nguoi_cap_nhat):
     lh = get_lich_hen(ma_lh)
     if not lh:
@@ -408,6 +442,45 @@ def cancel_lich_hen(ma_lh, nguoi_cap_nhat):
     lh.nguoiCapNhat = nguoi_cap_nhat
     db.session.commit()
     return lh
+
+
+#==============================================================================
+
+def load_lich_phan_cong(ma_ktv, trang_thai=None, ngay=None, kw=None):
+    query = (
+        ChiTietLichHen.query
+        .join(LichHen, ChiTietLichHen.maLichHen == LichHen.maLH)
+        .join(KhachHang, LichHen.maKhachHang == KhachHang.maKH)
+        .filter(
+            ChiTietLichHen.maKyThuatVien == int(ma_ktv),
+            LichHen.trangThai.in_([
+                TrangThaiLichHen.DA_XAC_NHAN,
+                TrangThaiLichHen.DANG_THUC_HIEN,
+                TrangThaiLichHen.HOAN_THANH,
+            ]),
+        )
+    )
+    if trang_thai:
+        query = query.filter(LichHen.trangThai == trang_thai)
+    if ngay:
+        if isinstance(ngay, str):
+            ngay = datetime.strptime(ngay, '%Y-%m-%d').date()
+        start_day = datetime.combine(ngay, datetime.min.time())
+        end_day = datetime.combine(ngay, datetime.max.time())
+        query = query.filter(ChiTietLichHen.thoiGianBatDau >= start_day, ChiTietLichHen.thoiGianBatDau <= end_day)
+    if kw:
+        kw = kw.strip()
+        query = query.filter(
+            or_(
+                KhachHang.tenND.contains(kw),
+                KhachHang.sdt.contains(kw),
+            )
+        )
+    return query.order_by(ChiTietLichHen.thoiGianBatDau.desc()).all()
+
+
+def get_chi_tiet_lich_hen(ma_ct_lh):
+    return db.session.get(ChiTietLichHen, int(ma_ct_lh))
 
 
 # ==============================================================================

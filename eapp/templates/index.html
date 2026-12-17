@@ -4,18 +4,8 @@
 
 {% block content %}
 <div class="p-4 rounded-3 mb-4 bg-spa-light border d-flex flex-wrap justify-content-between align-items-center gap-3">
-    <div>
         <h2 class="fw-bold text-spa mb-1">Chào mừng đến với Hệ thống Quản lý Spa - Làm đẹp</h2>
         <p class="text-muted mb-0">Trải nghiệm các liệu trình thư giãn và chăm sóc sắc đẹp chuyên nghiệp.</p>
-    </div>
-    <div class="d-flex gap-2">
-        {% if current_user.is_authenticated and current_user.vaiTro == VaiTro.KHACH_HANG %}
-            <a href="/dat-lich-online" class="btn btn-spa px-4"><i class="bi bi-calendar-plus me-1"></i>Đặt lịch online</a>
-            <a href="/lich-hen-cua-toi" class="btn btn-outline-secondary px-3">Lịch hẹn của tôi</a>
-        {% elif not current_user.is_authenticated %}
-            <a href="/login" class="btn btn-spa px-4"><i class="bi bi-box-arrow-in-right me-1"></i>Đăng nhập để đặt lịch</a>
-        {% endif %}
-    </div>
 </div>
 
 <div class="d-flex justify-content-between align-items-center mb-3">

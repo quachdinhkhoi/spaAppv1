@@ -1,0 +1,44 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Danh sách Khách hàng{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="fw-bold mb-0">Danh sách khách hàng</h3>
+    <form method="get" class="d-flex gap-2">
+        <input type="text" class="form-control form-control-sm" name="kw" value="{{ kw }}" placeholder="Tìm tên, SĐT, email...">
+        <button class="btn btn-sm btn-spa" type="submit">Tìm</button>
+    </form>
+</div>
+
+<div class="card card-spa p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã KH</th>
+                    <th>Họ tên</th>
+                    <th>Số điện thoại</th>
+                    <th>Email</th>
+                    <th>Tên đăng nhập</th>
+                    <th>Số lịch hẹn</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for kh in khach_hangs %}
+                <tr>
+                    <td class="fw-semibold">KH{{ "%03d"|format(kh.maKH) }}</td>
+                    <td class="fw-semibold">{{ kh.tenND }}</td>
+                    <td>{{ kh.sdt }}</td>
+                    <td>{{ kh.email }}</td>
+                    <td><code>{{ kh.tenDangNhap }}</code></td>
+                    <td><span class="badge bg-spa-light text-spa">{{ kh.lichHen|length }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">Chưa có khách hàng nào.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
