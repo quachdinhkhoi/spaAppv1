@@ -1,0 +1,100 @@
+{% extends 'layout/base.html' %}
+
+{% block title %}Quản lý Hóa đơn thanh toán{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="fw-bold mb-1">Hóa đơn thanh toán</h3>
+        <p class="text-muted small mb-0">Lập hóa đơn từ các lịch hẹn đã hoàn thành và tra cứu lịch sử thanh toán.</p>
+    </div>
+    <form method="get" action="/hoa-don" class="d-flex gap-2">
+        <input type="text" class="form-control form-control-sm" name="kw" value="{{ kw }}" placeholder="Tìm tên hoặc SĐT khách...">
+        <button class="btn btn-sm btn-spa" type="submit">Tìm</button>
+    </form>
+</div>
+
+{% if current_user.vaiTro == VaiTro.THU_NGAN %}
+<div class="card card-spa p-3 mb-4">
+    <h5 class="fw-bold text-spa mb-3"><i class="bi bi-hourglass-split me-1"></i>Lịch hẹn đã hoàn thành — Chờ lập hóa đơn</h5>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã LH</th>
+                    <th>Khách hàng</th>
+                    <th>Dịch vụ đã thực hiện</th>
+                    <th>Ngày hẹn</th>
+                    <th>Giá gốc</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lh in cho_thanh_toan %}
+                {% set ct = lh.chiTietLH[0] if lh.chiTietLH else None %}
+                <tr>
+                    <td class="fw-semibold">{{ lh.ma_hien_thi }}</td>
+                    <td>
+                        <div>{{ lh.khachHang.tenND }}</div>
+                        <small class="text-muted">{{ lh.khachHang.sdt }}</small>
+                    </td>
+                    <td>{{ ct.dichVu.tenDV if ct else '-' }}</td>
+                    <td>{{ lh.ngayDat.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td class="fw-semibold">{{ format_vnd(ct.phieuDichVu.giaDV if (ct and ct.phieuDichVu) else 0) }} đ</td>
+                    <td class="text-end">
+                        <a href="/hoa-don/lap/{{ lh.maLH }}" class="btn btn-sm btn-spa">
+                            <i class="bi bi-receipt me-1"></i>Lập hóa đơn
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-3">Không có lịch hẹn nào đang chờ thanh toán.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="card card-spa p-3">
+    <h5 class="fw-bold mb-3">Danh sách hóa đơn đã lập</h5>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã HĐ</th>
+                    <th>Khách hàng</th>
+                    <th>Ngày thanh toán</th>
+                    <th>Tiền dịch vụ</th>
+                    <th>Giảm giá</th>
+                    <th>VAT</th>
+                    <th>Tổng tiền</th>
+                    <th>Thu ngân</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for hd in hoa_dons %}
+                <tr>
+                    <td class="fw-semibold">{{ hd.ma_hien_thi }}</td>
+                    <td>{{ hd.lichHen.khachHang.tenND if hd.lichHen else '-' }}</td>
+                    <td>{{ hd.ngayThanhToan.strftime('%d/%m/%Y %H:%M') if hd.ngayThanhToan else '-' }}</td>
+                    <td>{{ format_vnd(hd.tongTienDV) }} đ</td>
+                    <td class="text-danger">-{{ format_vnd(hd.tienGiamGia) }} đ</td>
+                    <td>{{ format_vnd(hd.tongTienVAT) }} đ</td>
+                    <td class="fw-bold text-spa">{{ format_vnd(hd.tongTien) }} đ</td>
+                    <td>{{ hd.thuNgan.tenND }}</td>
+                    <td class="text-end">
+                        <a href="/hoa-don/{{ hd.maHD }}" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-printer me-1"></i>Xem / In
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9" class="text-center text-muted py-4">Chưa có hóa đơn nào.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

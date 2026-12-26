@@ -1,10 +1,8 @@
 from datetime import datetime
 from enum import Enum as RoleEnum
-
 from flask_login import UserMixin
 from sqlalchemy import (Boolean,Column,DECIMAL,Date,DateTime,Enum,ForeignKey,Integer,String,Text,)
 from sqlalchemy.orm import relationship
-
 from eapp import app, db
 
 

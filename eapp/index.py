@@ -473,6 +473,61 @@ def lap_phieu_dich_vu(ma_ct_lh):
     return render_template('ky_thuat_vien/phieu_dich_vu.html', ct=ct)
 
 #=============================================================
+@app.route('/hoa-don')
+@role_required(VaiTro.THU_NGAN, VaiTro.QUAN_LY, VaiTro.QUAN_TRI_VIEN)
+def hoa_don_list():
+    kw = request.args.get('kw', '')
+    cho_thanh_toan = dao.load_lich_hen_cho_thanh_toan()
+    hoa_dons = dao.load_hoa_don(kw=kw)
+    return render_template(
+        'hoa_don/list.html',
+        cho_thanh_toan=cho_thanh_toan,
+        hoa_dons=hoa_dons,
+        kw=kw,
+    )
+
+
+@app.route('/hoa-don/lap/<int:ma_lh>', methods=['GET', 'POST'])
+@role_required(VaiTro.THU_NGAN)
+def hoa_don_create(ma_lh):
+    lh = dao.get_lich_hen(ma_lh)
+    if not lh:
+        flash('Không tìm thấy lịch hẹn!', 'danger')
+        return redirect(url_for('hoa_don_list'))
+
+    pdvs = [ct.phieuDichVu for ct in lh.chiTietLH if ct.phieuDichVu is not None]
+    if not pdvs:
+        flash('Lịch hẹn này chưa có phiếu dịch vụ từ kỹ thuật viên!', 'warning')
+        return redirect(url_for('hoa_don_list'))
+
+    if lh.hoaDon:
+        return redirect(url_for('hoa_don_detail', ma_hd=lh.hoaDon.maHD))
+
+    if request.method == 'POST':
+        discounts = {}
+        for pdv in pdvs:
+            discounts[str(pdv.maPhieuDichVu)] = request.form.get(f'giam_{pdv.maPhieuDichVu}', type=int, default=0)
+
+        try:
+            hd = dao.create_hoa_don(current_user.maND, ma_lh, discounts)
+            flash(f'Thanh toán & lập hóa đơn #{hd.ma_hien_thi} thành công!', 'success')
+            return redirect(url_for('hoa_don_detail', ma_hd=hd.maHD))
+        except Exception as ex:
+            return render_template('hoa_don/create.html', lh=lh, pdvs=pdvs, err_msg=str(ex))
+
+    return render_template('hoa_don/create.html', lh=lh, pdvs=pdvs)
+
+
+@app.route('/hoa-don/<int:ma_hd>')
+@role_required(VaiTro.THU_NGAN, VaiTro.QUAN_LY, VaiTro.QUAN_TRI_VIEN)
+def hoa_don_detail(ma_hd):
+    hd = dao.get_hoa_don(ma_hd)
+    if not hd:
+        flash('Không tìm thấy hóa đơn!', 'danger')
+        return redirect(url_for('hoa_don_list'))
+    return render_template('hoa_don/detail.html', hd=hd)
+
+#=============================================================
 @app.route('/overview')
 @login_required
 def overview():

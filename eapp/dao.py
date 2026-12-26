@@ -526,6 +526,114 @@ def save_phieu_dich_vu(ma_ktv, ma_ct_lh, thoi_luong_thuc_te, ghi_chu, phan_hoi_k
     return pdv
 
 # ==============================================================================
+def load_lich_hen_cho_thanh_toan():
+    """Các lịch hẹn đã hoàn thành, đã lập phiếu dịch vụ và chưa có hóa đơn."""
+    appointments = (
+        LichHen.query
+        .filter(LichHen.trangThai == TrangThaiLichHen.HOAN_THANH)
+        .order_by(LichHen.ngayDat.desc())
+        .all()
+    )
+    results = []
+    for lh in appointments:
+        if lh.hoaDon:
+            continue
+        has_pdv = any(ct.phieuDichVu is not None for ct in lh.chiTietLH)
+        if has_pdv:
+            results.append(lh)
+    return results
+
+
+def create_hoa_don(ma_thu_ngan, ma_lh, ty_le_giam_by_pdv: dict):
+    lh = get_lich_hen(ma_lh)
+    if not lh:
+        raise ValueError('Không tìm thấy lịch hẹn!')
+    if lh.trangThai != TrangThaiLichHen.HOAN_THANH:
+        raise ValueError('Lịch hẹn chưa hoàn thành nên chưa thể lập hóa đơn!')
+    if lh.hoaDon:
+        raise ValueError('Lịch hẹn này đã được lập hóa đơn thanh toán!')
+
+    pdvs = [ct.phieuDichVu for ct in lh.chiTietLH if ct.phieuDichVu is not None]
+    if not pdvs:
+        raise ValueError('Chưa có phiếu dịch vụ nào được lập cho lịch hẹn này!')
+
+    qd = get_active_quy_dinh()
+    vat_pct = Decimal(str(qd.vatMacDinh))
+
+    tong_dv = Decimal('0')
+    tong_giam = Decimal('0')
+    tong_vat = Decimal('0')
+    tong_thanh_toan = Decimal('0')
+
+    hd = HoaDon(
+        trangThaiThanhToan=True,
+        ngayLapHoaDon=datetime.now(),
+        ngayThanhToan=datetime.now(),
+        maThuNgan=int(ma_thu_ngan),
+        maLichHen=lh.maLH,
+    )
+    db.session.add(hd)
+    db.session.flush()
+
+    for pdv in pdvs:
+        rate = int(ty_le_giam_by_pdv.get(str(pdv.maPhieuDichVu), 0) or 0)
+        if rate < 0:
+            raise ValueError('Tỷ lệ giảm giá không được âm!')
+        if qd.chinhSachMaGiamGia == 0 and rate > 0:
+            raise ValueError('Hiện tại Spa đang tạm tắt chính sách giảm giá!')
+        if rate > qd.giamGiaToiDa:
+            raise ValueError(
+                f'Mức giảm giá cho "{pdv.chiTietLH.dichVu.tenDV}" ({rate}%) vượt quá quy định tối đa {qd.giamGiaToiDa}%!'
+            )
+
+        calc = calculate_line_amounts(pdv.giaDV, rate, vat_pct)
+        cthd = ChiTietHoaDon(
+            donGia=calc['don_gia'],
+            tyLeGiamGia=rate,
+            thanhTien=calc['thanh_tien'],
+            tienVAT=calc['tien_vat'],
+            maHoaDon=hd.maHD,
+            maPhieuDichVu=pdv.maPhieuDichVu,
+        )
+        db.session.add(cthd)
+
+        tong_dv += calc['don_gia']
+        tong_giam += calc['tien_giam']
+        tong_vat += calc['tien_vat']
+        tong_thanh_toan += calc['thanh_tien']
+
+    hd.tongTienDV = tong_dv
+    hd.tienGiamGia = tong_giam
+    hd.tongTienVAT = tong_vat
+    hd.tongTien = tong_thanh_toan
+
+    db.session.commit()
+    return hd
+
+
+def load_hoa_don(kw=None, trang_thai=None):
+    query = HoaDon.query
+    if trang_thai in ['paid', 'unpaid']:
+        query = query.filter(HoaDon.trangThaiThanhToan == (trang_thai == 'paid'))
+    if kw:
+        kw = kw.strip()
+        query = (
+            query.join(LichHen, HoaDon.maLichHen == LichHen.maLH, isouter=True)
+            .join(KhachHang, LichHen.maKhachHang == KhachHang.maKH, isouter=True)
+            .filter(
+                or_(
+                    KhachHang.tenND.contains(kw),
+                    KhachHang.sdt.contains(kw),
+                )
+            )
+        )
+    return query.order_by(HoaDon.ngayLapHoaDon.desc()).all()
+
+
+def get_hoa_don(ma_hd):
+    return db.session.get(HoaDon, int(ma_hd))
+
+# ==============================================================================
 
 def get_overview_stats():
     today = date.today()
